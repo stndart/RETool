@@ -1,0 +1,13 @@
+[project]
+name = "retool"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "lief>=0.17.1",
+    "numpy>=2.2.6",
+    "pefile>=2024.8.26",
+    "polars>=1.35.1",
+    "superagi-tools>=1.0.1",
+]
