@@ -77,7 +77,7 @@ class DLLGenTool(BaseTool):
                 out_path = out_base / out_name
                 pe.write(str(out_path))
 
-                tdir = Path(tempfile.mkdtemp(prefix="dlltest/dlltest_"))
+                tdir = Path(tempfile.mkdtemp(prefix="dllgen_"))
                 dumper_path = Path(dumper_exe)
 
                 dst_dll = tdir / "NeoMon.dll"
@@ -86,7 +86,7 @@ class DLLGenTool(BaseTool):
                 shutil.copy2(out_path, dst_dll)
                 shutil.copy2(dumper_path, dst_exe)
 
-                subprocess.run([str(dst_exe)])
+                subprocess.run([str(dst_exe)], cwd=tdir)
                 shutil.copy2(dst_dump, out_path)
                 shutil.rmtree(tdir, ignore_errors=True)
 

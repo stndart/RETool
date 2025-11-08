@@ -15,7 +15,8 @@ def test_dllgen():
     tool = DLLGenTool()
 
     orig_pe = Path("dllgen/NeoMon.dll")
-    tool._execute(orig_pe=str(orig_pe), bases=ibases)
+    res = tool._execute(orig_pe=str(orig_pe), bases=ibases)
+    assert res["ok"]
 
     out_base = Path("generated_dlls")
     for ib in ibases:

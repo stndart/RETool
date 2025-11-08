@@ -27,8 +27,7 @@ from .bin_compare_lib import bin_compare, parse
 
 
 class BinCompareInput(BaseModel):
-    p1: str = Field(..., description="Path to first binary (DLL) or folder")
-    p2: str = Field(..., description="Path to second binary (DLL) or folder")
+    ps: list[str] = Field(..., description="List of paths to DLLs to compare.")
     sections: list[int] = Field(
         ..., description="List of section indices to compare (e.g. [0,3])"
     )
@@ -44,22 +43,20 @@ class BinCompareTool(BaseTool):
 
     def _execute(  # pyright: ignore[reportIncompatibleMethodOverride]
         self,
-        p1: str,
-        p2: str,
+        ps: list[str],
         sections: list[int] = [0, 3],
         compare_csv: Optional[str] = None,
-    ) -> pl.DataFrame | None:
+    ) -> list[list[str]] | None:
         # Normalize paths
-        p1p = str(Path(p1))
-        p2p = str(Path(p2))
-        cmp = compare_csv
-        secs = sections
+        ps = [str(Path(p)) for p in ps]
+        p1, ps = ps[0], ps[1:]
 
-        try:
-            df, sdf = bin_compare(p1p, p2p, cmp, secs)
-            b1 = parse(p1p)
+        rdf = None
+        for ip, p2 in enumerate(ps):
+            df, sdf = bin_compare(p1, p2, sections_1=sections)
 
-            for i, si in enumerate(secs):
+            b1 = parse(p1)
+            for i, si in enumerate(sections):
                 base = list(b1.sections)[si].virtual_address
                 sdf[i] = sdf[i].with_columns(pl.col("start") + base)
                 sdf[i] = int_to_addr(sdf[i], "start")
@@ -70,13 +67,25 @@ class BinCompareTool(BaseTool):
             df = sdf[0]
             for d in sdf[1:]:
                 df = df.vstack(d)
+            df = df.rename({"bytes2": f"bytes{ip + 2}"})
 
-            if compare_csv:
-                try:
-                    df.write_csv(compare_csv)
-                except Exception:
-                    pass
-            return df
+            if rdf is None:
+                rdf = df
+            else:
+                rdf = rdf.join(df, on="start")
+                rdf = rdf.with_columns(pl.coalesce("bytes1", "bytes1_right")).drop(
+                    "bytes1_right"
+                )
 
-        except Exception:
+        if rdf is None:
             return None
+
+        if compare_csv:
+            try:
+                rdf.write_csv(compare_csv)
+            except Exception:
+                pass
+
+        cols = rdf.columns
+        lines = [list(row) for row in rdf.rows()]
+        return [cols] + lines
