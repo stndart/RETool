@@ -22,3 +22,7 @@ def test_dllgen():
         out_name = f"{orig_pe.stem}_base_{ib}{orig_pe.suffix}"
         out_path = out_base / out_name
         assert out_path.is_file()
+        out_path.unlink()
+
+    if not any(out_base.iterdir()):
+        out_base.rmdir()

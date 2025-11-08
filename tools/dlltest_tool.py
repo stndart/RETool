@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 import traceback
 from pathlib import Path
-from typing import Type
+from typing import Any, Type
 
 from pydantic import BaseModel, Field
 from superagi.tools.base_tool import BaseTool
@@ -28,8 +28,8 @@ class DLLTestTool(BaseTool):
         self,
         dll_path: str,
         timeout: int = 10,
-    ):
-        tdir = Path(tempfile.mkdtemp(prefix="dlltest/dlltest_"))
+    ) -> dict[str, Any]:
+        tdir = Path(tempfile.mkdtemp(prefix="dlltest_"))
         try:
             dllp = Path(dll_path)
             exep = Path(test_exe)
@@ -39,7 +39,7 @@ class DLLTestTool(BaseTool):
                 return {"ok": False, "error": f"test exe not found: {test_exe}"}
 
             # Copy files into the temp dir
-            dst_dll = tdir / dllp.name
+            dst_dll = tdir / "NeoMon.dll"
             dst_exe = tdir / exep.name
             shutil.copy2(dllp, dst_dll)
             shutil.copy2(exep, dst_exe)
@@ -60,7 +60,7 @@ class DLLTestTool(BaseTool):
                 crashed = exit_code != 0
                 return {
                     "ok": True,
-                    "cwd": str(tdir),
+                    "cwd": str(tdir).replace("\\", "/"),
                     "exit_code": exit_code,
                     "crashed": crashed,
                     "stdout": stdout,
@@ -71,7 +71,7 @@ class DLLTestTool(BaseTool):
                     "ok": False,
                     "error": "timeout",
                     "timeout_seconds": timeout,
-                    "cwd": str(tdir),
+                    "cwd": str(tdir).replace("\\", "/"),
                     "stdout": te.stdout,
                     "stderr": te.stderr,
                 }
@@ -81,7 +81,7 @@ class DLLTestTool(BaseTool):
                     "error": "failed to run test exe",
                     "exception": repr(e),
                     "traceback": traceback.format_exc(),
-                    "cwd": str(tdir),
+                    "cwd": str(tdir).replace("\\", "/"),
                 }
 
         finally:
