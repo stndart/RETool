@@ -11,21 +11,25 @@ from pydantic import BaseModel, Field
 from superagi.tools.base_tool import BaseTool
 
 
+test_exe = "dlltest/test.exe"
+
+
 class DLLTestInput(BaseModel):
     dll_path: str = Field(..., description="Path to DLL to test")
-    test_exe: str = Field(
-        ..., description="Path to test executable (test.exe) that loads the DLL"
-    )
     timeout: int = Field(10, description="Timeout in seconds for test.exe")
 
 
 class DLLTestTool(BaseTool):
-    name: str = "DLL Test Runner (stub)"
+    name: str = "DLL Test Runner"
     args_schema: Type[BaseModel] = DLLTestInput
-    description: str = "Copy dll and test executable into a temporary folder, run the exe, collect stdout/stderr and return crash info. This is a stub and will run binaries on the host machine."
+    description: str = "Copy dll and test executable into a temporary folder, run the exe, collect stdout/stderr and return crash info."
 
-    def _execute(self, dll_path: str, test_exe: str, timeout: int = 10):  # pyright: ignore[reportIncompatibleMethodOverride]
-        tdir = Path(tempfile.mkdtemp(prefix="dlltest_"))
+    def _execute(  # pyright: ignore[reportIncompatibleMethodOverride]
+        self,
+        dll_path: str,
+        timeout: int = 10,
+    ):
+        tdir = Path(tempfile.mkdtemp(prefix="dlltest/dlltest_"))
         try:
             dllp = Path(dll_path)
             exep = Path(test_exe)
@@ -39,12 +43,6 @@ class DLLTestTool(BaseTool):
             dst_exe = tdir / exep.name
             shutil.copy2(dllp, dst_dll)
             shutil.copy2(exep, dst_exe)
-
-            # Ensure executable bit (unix)
-            try:
-                dst_exe.chmod(dst_exe.stat().st_mode | 0o111)
-            except Exception:
-                pass
 
             # Run the test exe in the temp dir
             proc = None

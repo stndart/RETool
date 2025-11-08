@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import shutil
+import subprocess
+import tempfile
 import traceback
 from pathlib import Path
 from typing import Optional, Type
@@ -7,6 +10,12 @@ from typing import Optional, Type
 import pefile
 from pydantic import BaseModel, Field
 from superagi.tools.base_tool import BaseTool
+
+from .patch_iat import load_iat, create_idt, restore_iat
+
+
+dumper_exe = "dllgen/dumper.exe"
+iat_table = "dllgen/iat.csv"
 
 
 class DLLGenInput(BaseModel):
@@ -28,7 +37,12 @@ class DLLGenTool(BaseTool):
         "Create multiple DLLs by changing the ImageBase field (uses pefile)."
     )
 
-    def _execute(self, orig_pe: str, bases: list[str], out_dir: Optional[str] = None):  # pyright: ignore[reportIncompatibleMethodOverride]
+    def _execute(  # pyright: ignore[reportIncompatibleMethodOverride]
+        self,
+        orig_pe: str,
+        bases: list[str],
+        out_dir: Optional[str] = None,
+    ):
         p = Path(orig_pe)
         if not p.exists():
             return {"ok": False, "error": f"orig_pe not found: {orig_pe}"}
@@ -61,8 +75,25 @@ class DLLGenTool(BaseTool):
                 pe.OPTIONAL_HEADER.ImageBase = ib  # type: ignore
                 out_name = f"{p.stem}_base_{hex(ib)}{p.suffix}"
                 out_path = out_base / out_name
-                # pefile write overwrites the file if exists
                 pe.write(str(out_path))
+
+                tdir = Path(tempfile.mkdtemp(prefix="dlltest/dlltest_"))
+                dumper_path = Path(dumper_exe)
+
+                dst_dll = tdir / "NeoMon.dll"
+                dst_dump = tdir / "NeoMon_dump.dll"
+                dst_exe = tdir / dumper_path.name
+                shutil.copy2(out_path, dst_dll)
+                shutil.copy2(dumper_path, dst_exe)
+
+                subprocess.run([str(dst_exe)])
+                shutil.copy2(dst_dump, out_path)
+                shutil.rmtree(tdir, ignore_errors=True)
+
+                iat_segments = load_iat(iat_table)
+                create_idt(out_path, iat_segments)
+                restore_iat(out_path, iat_segments)
+
                 written.append(str(out_path))
             except Exception as e:
                 errors.append(
